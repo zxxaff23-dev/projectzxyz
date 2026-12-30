@@ -1,0 +1,35 @@
+name: Build APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q '*.zip'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        working-directory: zxyz-client-src
+        run: |
+          set -o pipefail
+          sed -i 's/\r$//' gradlew
+          bash ./gradlew :app:assembleRelease --no-configuration-cache --stacktrace -Porg.gradle.java.installations.fromEnv=JAVA_HOME_8_X64,JAVA_HOME_17_X64 2>&1 | tee build.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resultado
+          path: |
+            zxyz-client-src/app/build/outputs/apk/release/*.apk
+            zxyz-client-src/build.log
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          files: zxyz-client-src/app/build/outputs/apk/release/*.apk
